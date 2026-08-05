@@ -491,8 +491,10 @@ func _update_moon_light_energy() -> void:
 ## XYZ rotation angles for orienting the moon surface features
 @export_custom(PROPERTY_HINT_RANGE, "-180,180,0.1,radians_as_degrees") var moon_texture_alignment := Vector3(7.0, 1.4, 4.8) :
 	set(value):
+		if moon_texture_alignment == value:
+			return
 		moon_texture_alignment = value
-		_update_moon_texture()
+		update_moon_coords()
 
 
 ## Horizontally flips the moon texture
@@ -509,11 +511,10 @@ func _update_moon_light_energy() -> void:
 		_update_moon_texture()
 
 
-## Applies moon texture and alignment to shader
+## Applies moon texture and flips to the shader
 func _update_moon_texture() -> void:
 	if is_scene_built:
 		sky_material.set_shader_parameter("moon_texture", moon_texture)
-		sky_material.set_shader_parameter("moon_texture_alignment", moon_texture_alignment)
 		sky_material.set_shader_parameter("moon_texture_flip_u", flip_moon_texture_u)
 		sky_material.set_shader_parameter("moon_texture_flip_v", flip_moon_texture_v)
 
@@ -545,12 +546,14 @@ func update_moon_coords() -> void:
 	_moon_transform = _moon_transform.looking_at(Vector3.ZERO, Vector3.LEFT)
 
 	# Moon texture basis: up axis aligns with the Celestial North Pole (parallactic angle).
+	# The texture alignment is folded into the basis so the shader uses a single mat3 multiply.
 	var moon_dir: Vector3 = _moon_transform.origin.normalized()
 	var cnp: Vector3 = celestial_north_pole
 	var cnp_proj: Vector3 = cnp - moon_dir * cnp.dot(moon_dir)
 	var up: Vector3 = cnp_proj.normalized()
 	var right: Vector3 = up.cross(moon_dir)
-	var moon_basis: Basis = Basis(right, up, moon_dir).inverse()
+	var moon_basis: Basis = TOD_Math.rotation_matrix(moon_texture_alignment).transposed() \
+			* Basis(right, up, moon_dir).inverse()
 	sky_material.set_shader_parameter("moon_matrix", moon_basis)
 	fog_material.set_shader_parameter("moon_direction", _moon_transform.origin)
 	if _moon_light_node:
@@ -1253,12 +1256,40 @@ var _scint_offset: float = 0.0 # Star scintillation positional offset
 			sky_material.set_shader_parameter("starfield_enabled", value)
 
 
+## Tilt of the star map around the X-axis, set by [TimeOfDay] from the observer latitude.
+var star_tilt: float = 0.0 :
+	set(value):
+		star_tilt = value
+		_update_starmap()
+
+
+## Sidereal rotation of the star map, set by [TimeOfDay] in REALISTIC mode.
+var star_rotation: float = 0.0 :
+	set(value):
+		star_rotation = value
+		_update_starmap()
+
+
+## Composes the star map matrix and updates the equatorial grid uniforms.
+func _update_starmap() -> void:
+	if not is_scene_built:
+		return
+	var tilt: Basis = TOD_Math.rotation_matrix(Vector3(star_tilt, 0.0, 0.0))
+	var rotation: Basis = TOD_Math.rotation_matrix(
+			Vector3(0.0, star_rotation + star_rotation_offset, 0.0))
+	var alignment: Basis = TOD_Math.rotation_matrix(starmap_alignment)
+	sky_material.set_shader_parameter("starmap_matrix", alignment * rotation * tilt)
+
+	# Only consumed by the equatorial grid, which is off by default.
+	sky_material.set_shader_parameter("grid_north_celestial_pole", tilt * Vector3.UP)
+	sky_material.set_shader_parameter("grid_rotation_angle", star_rotation + star_rotation_offset)
+
+
 ## For aligning the star map texture map to known reference points. See [annotation SkyDome.show_alignment_lasers].
 @export var starmap_alignment := Vector3(2.68288, -0.25891, 0.40101) :
 	set(value):
 		starmap_alignment = value
-		if sky_material:
-			sky_material.set_shader_parameter("starmap_alignment", value)
+		_update_starmap()
 
 
 ## Offset value for realigning the sky's rotation if using a datetime too many years off from the "epoch" of 20 March 2025.[br][br]
@@ -1266,8 +1297,7 @@ var _scint_offset: float = 0.0 # Star scintillation positional offset
 @export var star_rotation_offset: float = 9.38899 :
 	set(value):
 		star_rotation_offset = value
-		if sky_material:
-			sky_material.set_shader_parameter("star_rotation_offset", value)
+		_update_starmap()
 
 
 ## Flips the star map texture's U. Useful if the imported texture is backwards or upside down.

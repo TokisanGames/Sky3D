@@ -390,8 +390,7 @@ func _update_celestial_coords() -> void:
 			_sky_dome.celestial_north_pole = Vector3(0.0, sin(latitude), cos(latitude))
 
 			if compute_deep_space_coords:
-				if _sky_dome.is_scene_built:
-					_sky_dome.sky_material.set_shader_parameter("star_tilt", HALFPI - latitude)
+				_sky_dome.star_tilt = HALFPI - latitude
 
 		CelestialMode.REALISTIC:
 			_compute_realistic_sun_coords()
@@ -405,9 +404,8 @@ func _update_celestial_coords() -> void:
 			_sky_dome.celestial_north_pole = Vector3(0.0, sin(latitude), -cos(latitude))
 
 			if compute_deep_space_coords:
-				if _sky_dome.is_scene_built:
-					_sky_dome.sky_material.set_shader_parameter("star_tilt", latitude - HALFPI)
-					_sky_dome.sky_material.set_shader_parameter("star_rotation", -_local_sideral_time)
+				_sky_dome.star_tilt = latitude - HALFPI
+				_sky_dome.star_rotation = -_local_sideral_time
 	_sky_dome.update_moon_coords()
 
 
@@ -449,7 +447,7 @@ func _compute_realistic_sun_coords() -> void:
 	
 	# True longitude
 	var lonSun: float = v + deg_to_rad(_sun_orbital_elements.w)
-	lonSun = fmod(lonSun + TAU, TAU)  # Wrap to [0, 2π)
+	lonSun = fmod(lonSun + TAU, TAU)  # Wrap to [0, 2PI)
 	
 	## Ecliptic and ecuatorial coords
 	
@@ -471,7 +469,7 @@ func _compute_realistic_sun_coords() -> void:
 	
 	# Mean longitude
 	var L: float = deg_to_rad(_sun_orbital_elements.w + _sun_orbital_elements.M)
-	L = fmod(L + TAU, TAU)  # Wrap to [0, 2π)
+	L = fmod(L + TAU, TAU)  # Wrap to [0, 2PI)
 	_mean_sun_longitude = L
 	var GMST0: float = L + PI
 	

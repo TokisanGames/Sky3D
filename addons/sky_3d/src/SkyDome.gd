@@ -108,7 +108,9 @@ func _build_scene() -> void:
 	# Non-editor state set before the scene built (eg. Sky3D.sky_enabled at load)
 	sky_material.set_shader_parameter("sky_enabled", sky_enabled)
 	sky_material.set_shader_parameter("star_scintillation_offset", _scint_offset)
+	sky_material.set_shader_parameter("detailed_reflections", detailed_reflections)
 	_update_fog_celestial_visibility()
+	_apply_quarter_res_mode()
 
 
 #####################
@@ -159,6 +161,14 @@ func _advance_scintillation(delta: float) -> void:
 #####################
 
 @export_group("Sky")
+
+
+## Renders clouds, stars, and the moon in reflections. Not needed for reflection probes.
+@export var detailed_reflections: bool = true :
+	set(value):
+		detailed_reflections = value
+		if is_scene_built:
+			sky_material.set_shader_parameter("detailed_reflections", value)
 
 
 ## Controls the amount of tone mapping applied to bright areas of the sky. Higher values compress bright regions and increase contrast.
@@ -957,6 +967,17 @@ func _update_processing() -> void:
 			set_process(false)
 
 
+## Pushes the quarter-res preference to the shader if supported.
+## Only Forward+ and Mobile run the quarter-res sky subpass. Compatibility fills the quarter-res 
+## buffer with opaque black, which causes blending issues in the shader. 
+func _apply_quarter_res_mode() -> void:
+	if not is_scene_built:
+		return
+	var method: String = RenderingServer.get_current_rendering_method()
+	var supported: bool = method == "forward_plus" or method == "mobile"
+	sky_material.set_shader_parameter("cumulus_quarter_res", cumulus_quarter_res and supported)
+
+
 #####################
 ## Cirrus Clouds
 #####################
@@ -1052,6 +1073,15 @@ func _update_processing() -> void:
 		if is_scene_built:
 			sky_material.set_shader_parameter("cumulus_enabled", value)
 			_update_processing()
+
+
+## Moves the cumulus raymarch into Godot's quarter-resolution sky subpass at 1/16th the pixels
+## for the same march. Forward+ and Mobile only; Compatibility marches at full
+## resolution in the main pass.
+@export var cumulus_quarter_res: bool = true :
+	set(value):
+		cumulus_quarter_res = value
+		_apply_quarter_res_mode()
 
 
 ## Generates cumulus cloud patterns using the 3D noise texture if enabled, otherwise the 2D textures.

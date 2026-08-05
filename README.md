@@ -37,6 +37,14 @@ A dynamic day/night cycle for Godot Engine 4, written in GDScript.
 * Customize the settings of the `Sky3D`, `Sky3D/Environment`, `TimeOfDay`, `SkyDome`, `SunLight`, and `MoonLight` nodes. Some settings like light energy, color, and angle are driven by Sky3D and not directly changeable on the light nodes. You'll know if they are reset on time updates. Adjust those settings in `Sky3D` or `SkyDome`.
 
 
+## Performance Notes
+The biggest factors for Sky3D performance are Clouds and Reflections.
+
+* `SkyDome/Clouds/Cumulus/cumulus_hq_noise` - Uses a 3D noise texture instead of 2D. It fixes artifacts at the horizon and zenith, but takes about .5ms (1.3ms to 1.5ms). LQ can be fine especially if the camera doesn't look directly up or at the horizon (due to fog). LQ can match the default HQ noise look with slightly more coverage.
+* `SkyDome/Clouds/Cumulus/cumulus_quarter_res` - Raymarches the clouds in the quarter res pass. Saves the most performance, which can counteract the hq noise cost if desired. Forward+/mobile only.
+* `Sky3D/Reflections/radiance_size` - has a direct impact on speed and quality of reflections. The godot default is 256, but 128 is adequate. Using a ReflectionProbe or other GI, this can be dropped to 32. Experiment with the other settings in the Reflections block.
+
+
 ## Compatibility Renderer Note
 This render needs a bit of adjustment to show similar results to Vulkan:
 * `Sky3D / Sky Contribution = 0.75`

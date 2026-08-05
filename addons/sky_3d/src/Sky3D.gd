@@ -484,6 +484,17 @@ func _start_sky_contrib_tween(daytime: bool = is_day()) -> void:
 			environment.sky.radiance_size = value
 
 
+## Renders clouds, stars, and the moon in reflections. Not needed for reflection probes.
+## Alias for [member SkyDome.detailed_reflections].
+@export var detailed_reflections: bool = true :
+	set(value):
+		detailed_reflections = value
+		if sky:
+			sky.detailed_reflections = value
+	get:
+		return sky.detailed_reflections if sky else detailed_reflections
+
+
 #####################
 ## Overlays
 #####################
@@ -600,6 +611,7 @@ func _initialize() -> void:
 	sun_enabled = sun_enabled
 	moon_enabled = moon_enabled
 	stars_enabled = stars_enabled
+	detailed_reflections = detailed_reflections
 
 
 func _enter_tree() -> void:

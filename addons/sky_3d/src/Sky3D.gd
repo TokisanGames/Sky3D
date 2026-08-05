@@ -453,6 +453,35 @@ func _start_sky_contrib_tween(daytime: bool = is_day()) -> void:
 			sky.wind_direction = value
 	get:
 		return sky.wind_direction if sky else wind_direction
+	
+
+#####################
+## Reflections
+#####################
+
+@export_group("Reflections")
+
+
+## How Godot regenerates the ambient/reflection cubemap when the sky changes.
+## [b]Incremental[/b] spreads one update over several frames, best for a day/night cycle.
+## [b]Realtime[/b] regenerates the whole cubemap every frame. 
+## [b]Quality[/b] is very expensive and intended for skies that change rarely.
+@export var sky_process_mode: Sky.ProcessMode = Sky.PROCESS_MODE_AUTOMATIC :
+	set(value):
+		sky_process_mode = value
+		if environment and environment.sky:
+			environment.sky.process_mode = value
+
+
+## Resolution of the sky's radiance map, which feeds ambient light and reflections. The map is
+## reprocessed whenever the sky changes, including clouds. Higher values have a significant 
+## performance cost. The Godot default is 256, 128 is imperceptibly different. Change lower if
+## reflections are not used, or calculated by a reflection probe or other GI.
+@export var sky_radiance_size: Sky.RadianceSize = Sky.RADIANCE_SIZE_128 :
+	set(value):
+		sky_radiance_size = value
+		if environment and environment.sky:
+			environment.sky.radiance_size = value
 
 
 #####################
@@ -514,6 +543,10 @@ func _initialize() -> void:
 		
 	# Set a reference to the sky material for easy access.
 	sky_material = environment.sky.sky_material
+
+	# How Godot regenerates the radiance cubemap
+	environment.sky.process_mode = sky_process_mode
+	environment.sky.radiance_size = sky_radiance_size
 		
 	# Create default camera attributes
 	if camera_attributes == null:

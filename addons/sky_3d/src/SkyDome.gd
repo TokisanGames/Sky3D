@@ -21,6 +21,8 @@ const CUMULUS_TEXTURE_2D_PATH: String = "res://addons/sky_3d/assets/textures/noi
 const CUMULUS_TEXTURE_3D_PATH: String = "res://addons/sky_3d/assets/resources/cumulus_noise_3d.tres"
 const SUN_MOON_CURVE: Curve = preload("res://addons/sky_3d/assets/resources/SunMoonLightFade.tres")
 const DAY_NIGHT_TRANSITION_ANGLE: float = deg_to_rad(90)  # Horizon
+const SKY_SHADER_SUBPASS: Shader = preload("res://addons/sky_3d/shaders/SkyMaterial.gdshader")
+const SKY_SHADER_COMPAT: Shader = preload("res://addons/sky_3d/shaders/SkyMaterial-Compat.gdshader")
 
 var is_scene_built: bool = false
 var fog_mesh: MeshInstance3D
@@ -110,7 +112,7 @@ func _build_scene() -> void:
 	sky_material.set_shader_parameter("star_scintillation_offset", _scint_offset)
 	sky_material.set_shader_parameter("detailed_reflections", detailed_reflections)
 	_update_fog_celestial_visibility()
-	_apply_quarter_res_mode()
+	_apply_sky_shader()
 
 
 #####################
@@ -969,13 +971,15 @@ func _update_processing() -> void:
 
 ## Pushes the quarter-res preference to the shader if supported.
 ## Only Forward+ and Mobile run the quarter-res sky subpass. Compatibility fills the quarter-res 
-## buffer with opaque black, which causes blending issues in the shader. 
-func _apply_quarter_res_mode() -> void:
+## buffer with opaque black, which causes blending issues in the shader.
+func _apply_sky_shader() -> void:
 	if not is_scene_built:
 		return
 	var method: String = RenderingServer.get_current_rendering_method()
-	var supported: bool = method == "forward_plus" or method == "mobile"
-	sky_material.set_shader_parameter("cumulus_quarter_res", cumulus_quarter_res and supported)
+	var shader: Shader = SKY_SHADER_SUBPASS if method == "forward_plus" or method == "mobile" else SKY_SHADER_COMPAT
+	if sky_material.shader != shader:
+		sky_material.shader = shader
+	sky_material.set_shader_parameter("cumulus_quarter_res", cumulus_quarter_res)
 
 
 #####################
@@ -1081,7 +1085,7 @@ func _apply_quarter_res_mode() -> void:
 @export var cumulus_quarter_res: bool = true :
 	set(value):
 		cumulus_quarter_res = value
-		_apply_quarter_res_mode()
+		_apply_sky_shader()
 
 
 ## Generates cumulus cloud patterns using the 3D noise texture if enabled, otherwise the 2D textures.

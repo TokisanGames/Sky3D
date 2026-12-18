@@ -618,10 +618,18 @@ func _enter_tree() -> void:
 	_start_sky_contrib_tween()
 
 
+func _validate_property(property: Dictionary) -> void:
+	# Godot 4.8+ assigns a blank Environment to new nodes, which prevents _initialize() from creating ours
+	if property.name == "environment":
+		property.usage &= ~PROPERTY_USAGE_EDITOR_INSTANTIATE_OBJECT
+
+
 func _set(property: StringName, value: Variant) -> bool:
 	match property:
 		"environment":
-			sky.environment = value
+			# _set may be called before _initialize() creates the SkyDome, which then picks up the environment
+			if sky:
+				sky.environment = value
 			environment = value
 			emit_signal("environment_changed", environment)
 			return true
